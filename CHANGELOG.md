@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/getmilpa/command/compare/v0.30.2...v0.31.0) (2026-12-14)
+
+
+### Features
+
+* upgrade capability briefing to micro-contract ([#94](https://github.com/getmilpa/command/issues/94)) ([1ad6640](https://github.com/getmilpa/command/commit/1ad6640acc2d965196f9bfa570c5afe97a5e8aec))
+
 ## [0.30.2](https://github.com/getmilpa/command/compare/v0.30.1...v0.30.2) (2026-10-12)
 
 
