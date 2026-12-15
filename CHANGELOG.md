@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.1](https://github.com/getmilpa/command/compare/v0.31.0...v0.31.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **briefing:** name Milpa\Command\Declaration namespace for operation attributes ([#96](https://github.com/getmilpa/command/issues/96)) ([51a6e5e](https://github.com/getmilpa/command/commit/51a6e5e8f739f70cccb0f9ed98a1325fe9a10c1b))
+
 ## [0.31.0](https://github.com/getmilpa/command/compare/v0.30.2...v0.31.0) (2026-12-14)
 
 
