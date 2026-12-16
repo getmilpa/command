@@ -218,7 +218,30 @@ readonly class Operation
          * @var (\Closure(array<string, mixed>): ?string)|null
          */
         public ?\Closure $actsOn = null,
+        /**
+         * Explicit HTTP verb (`GET`, `POST`, `PUT`, `PATCH`, or `DELETE`) for HTTP projection, or
+         * `null` to derive the default from `$mutating` (`POST` when mutating, `GET` otherwise).
+         *
+         * Mutating operations may never declare `GET`. Kept last so positional callers remain
+         * source-compatible.
+         */
+        public ?string $httpMethod = null,
     ) {
+        if ($this->httpMethod !== null) {
+            $allowedMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+            if (! \in_array($this->httpMethod, $allowedMethods, true)) {
+                throw new \InvalidArgumentException(
+                    "Operation '{$this->name}' declares invalid httpMethod '{$this->httpMethod}'. "
+                    . 'Use one of: ' . implode(', ', $allowedMethods) . '.'
+                );
+            }
+            if ($this->mutating && $this->httpMethod === 'GET') {
+                throw new \InvalidArgumentException(
+                    "Operation '{$this->name}' declares mutating: true with httpMethod 'GET'. "
+                    . 'HTTP GET is safe and must not mutate state; use POST, PUT, PATCH, or DELETE.'
+                );
+            }
+        }
         if ($this->amendsNamedTarget && $this->namedTarget === null) {
             throw new \InvalidArgumentException(
                 "Operation '{$this->name}' declares that it amends its named target and names none. The declaration "
@@ -384,6 +407,7 @@ readonly class Operation
                 'subject' => $effects->subject->value,
             ],
             'handler' => $handler,
+            ...($this->httpMethod !== null ? ['http_method' => $this->httpMethod] : []),
             'inputs' => $this->inputSchema,
             'mutating' => $this->mutating,
             'operation' => (new Consent\OperationId($this->name))->canonical,

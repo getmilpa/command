@@ -47,6 +47,8 @@ final readonly class Operation
      * @param string|null       $version     The contract version, when this operation has one.
      * @param string|null       $path        An explicit HTTP path, when the derived one will not do.
      * @param list<string>|null $surfaces    The surfaces allowed to project it; `null` means all.
+     * @param string|null       $method      Explicit HTTP verb (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`),
+     *                                       or `null` to derive `POST`/`GET` from mutation.
      */
     public function __construct(
         public string $name,
@@ -54,6 +56,7 @@ final readonly class Operation
         public ?string $version = null,
         public ?string $path = null,
         public ?array $surfaces = null,
+        public ?string $method = null,
     ) {
     }
 }

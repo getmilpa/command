@@ -121,24 +121,31 @@ final class DeclaredOperation
         $needs = self::attribute($reflection, Needs::class);
         $needs = $needs instanceof Needs ? $needs : new Needs();
 
-        return new OperationContract(
-            name: $declaration->name,
-            description: $purpose instanceof Because
-                ? $declaration->description . ' ' . $purpose->purpose
-                : $declaration->description,
-            handler: self::handler($class, $parameters, $collaborators, $resolve),
-            inputSchema: $schema,
-            mutating: $mutates instanceof Mutates,
-            requiresConfirmation: self::attribute($reflection, Confirms::class) instanceof Confirms,
-            scopes: $needs->scopes,
-            outputSchema: self::outputContract($run),
-            version: $declaration->version,
-            path: $declaration->path,
-            surfaces: $declaration->surfaces,
-            permission: $needs->permission,
-            namedTarget: $namedTarget,
-            effects: ($mutates ?? $reads)->profile(),
-        );
+        $httpMethod = $declaration->method !== null ? strtoupper(trim($declaration->method)) : null;
+
+        try {
+            return new OperationContract(
+                name: $declaration->name,
+                description: $purpose instanceof Because
+                    ? $declaration->description . ' ' . $purpose->purpose
+                    : $declaration->description,
+                handler: self::handler($class, $parameters, $collaborators, $resolve),
+                inputSchema: $schema,
+                mutating: $mutates instanceof Mutates,
+                requiresConfirmation: self::attribute($reflection, Confirms::class) instanceof Confirms,
+                scopes: $needs->scopes,
+                outputSchema: self::outputContract($run),
+                version: $declaration->version,
+                path: $declaration->path,
+                surfaces: $declaration->surfaces,
+                permission: $needs->permission,
+                namedTarget: $namedTarget,
+                effects: ($mutates ?? $reads)->profile(),
+                httpMethod: $httpMethod,
+            );
+        } catch (\InvalidArgumentException $e) {
+            throw new DeclarationException($e->getMessage(), 0, $e);
+        }
     }
 
     /**
@@ -261,7 +268,77 @@ final class DeclaredOperation
             $spec['description'] = $because[0]->newInstance()->purpose;
         }
 
+        $spec = self::applyValidationAttributes($parameter, $class, $spec);
+
         return [$spec, $enum];
+    }
+
+    /**
+     * Reads declarative validation attributes (`#[Length]`, `#[Range]`, `#[Pattern]`, `#[Format]`)
+     * off a constructor parameter and emits the corresponding JSON-Schema constraints.
+     *
+     * @param array<string, mixed> $spec
+     *
+     * @return array<string, mixed>
+     */
+    private static function applyValidationAttributes(\ReflectionParameter $parameter, string $class, array $spec): array
+    {
+        $name = $parameter->getName();
+        $type = $spec['type'] ?? null;
+
+        $lengths = $parameter->getAttributes(Length::class);
+        if ($lengths !== []) {
+            if ($type !== 'string') {
+                throw new DeclarationException(
+                    "Operation {$class}: parameter \${$name} declares #[Length] on non-string type '{$type}'."
+                );
+            }
+            $length = $lengths[0]->newInstance();
+            if ($length->min !== null) {
+                $spec['minLength'] = $length->min;
+            }
+            if ($length->max !== null) {
+                $spec['maxLength'] = $length->max;
+            }
+        }
+
+        $ranges = $parameter->getAttributes(Range::class);
+        if ($ranges !== []) {
+            if ($type !== 'integer' && $type !== 'number') {
+                throw new DeclarationException(
+                    "Operation {$class}: parameter \${$name} declares #[Range] on non-numeric type '{$type}'."
+                );
+            }
+            $range = $ranges[0]->newInstance();
+            if ($range->min !== null) {
+                $spec['minimum'] = $range->min;
+            }
+            if ($range->max !== null) {
+                $spec['maximum'] = $range->max;
+            }
+        }
+
+        $patterns = $parameter->getAttributes(Pattern::class);
+        if ($patterns !== []) {
+            if ($type !== 'string') {
+                throw new DeclarationException(
+                    "Operation {$class}: parameter \${$name} declares #[Pattern] on non-string type '{$type}'."
+                );
+            }
+            $spec['pattern'] = $patterns[0]->newInstance()->pattern;
+        }
+
+        $formats = $parameter->getAttributes(Format::class);
+        if ($formats !== []) {
+            if ($type !== 'string') {
+                throw new DeclarationException(
+                    "Operation {$class}: parameter \${$name} declares #[Format] on non-string type '{$type}'."
+                );
+            }
+            $spec['format'] = $formats[0]->newInstance()->format;
+        }
+
+        return $spec;
     }
 
     /**
