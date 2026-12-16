@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/getmilpa/command/compare/v0.31.1...v0.32.0) (2026-12-16)
+
+
+### Features
+
+* declarative validation attributes and optional HTTP method on #[Operation] ([#98](https://github.com/getmilpa/command/issues/98)) ([0d46c6f](https://github.com/getmilpa/command/commit/0d46c6f2b4e501006f7194f06f62e58304416020))
+
 ## [0.31.1](https://github.com/getmilpa/command/compare/v0.31.0...v0.31.1) (2026-12-15)
 
 
