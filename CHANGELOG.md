@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/getmilpa/command/compare/v0.32.0...v0.32.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **declaration:** reject PCRE-delimited regexes in #[Pattern] at construction ([#102](https://github.com/getmilpa/command/issues/102)) ([96b1518](https://github.com/getmilpa/command/commit/96b15182caaabd5fd355f60726120bb6f2ebba69))
+
 ## [0.32.0](https://github.com/getmilpa/command/compare/v0.31.1...v0.32.0) (2026-12-16)
 
 
