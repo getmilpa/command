@@ -318,11 +318,17 @@ readonly class Operation
      * authority axis is judged live by its own producer, and a caller with nothing to offer simply
      * gets no authority descent — fail-closed, not an error.
      *
+     * The digest is computed only when a descent is declared (greenhouse decisions/0675): it exists to be compared with a
+     * certificate, and reading the source of the handler on every call to compare it with nothing buys nobody anything.
+     *
      * @param array<string, mixed> $arguments
      */
     public function ceilingForCall(array $arguments, ?Effect\AuthorityPolicy $policy = null, ?Effect\ContextFacts $facts = null): EffectProfile
     {
-        return $this->effectCeiling()->forCall($arguments, new Effect\CallSubject($this->name, $this->handlerDigest(), $policy, $facts));
+        $ceiling = $this->effectCeiling();
+        $handler = $ceiling->descents === [] ? null : $this->handlerDigest();
+
+        return $ceiling->forCall($arguments, new Effect\CallSubject($this->name, $handler, $policy, $facts));
     }
 
     /**
