@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.2](https://github.com/getmilpa/command/compare/v0.32.1...v0.32.2) (2026-12-27)
+
+
+### Performance Improvements
+
+* **operation:** read the handler only when a descent can compare it ([f0b144e](https://github.com/getmilpa/command/commit/f0b144e4b70402a164123558d4a6c2916ca94d41))
+
 ## [0.32.1](https://github.com/getmilpa/command/compare/v0.32.0...v0.32.1) (2026-12-24)
 
 
