@@ -178,8 +178,7 @@ final class DeclaredOperation
             [$spec, $enum] = self::specOf($parameter, $class);
 
             if ($parameter->isDefaultValueAvailable()) {
-                $default = $parameter->getDefaultValue();
-                $spec['default'] = $default instanceof \BackedEnum ? $default->value : $default;
+                $spec += self::defaultOf($parameter);
             } else {
                 $required[] = $name;
             }
@@ -219,7 +218,7 @@ final class DeclaredOperation
      * \Milpa\Console\SchemaCoercer}): a single string `type`, an optional `enum` list, an optional
      * `default`. A nullable parameter is emitted as its non-null type and shows its nullability by
      * being absent from `required` — a union type in `type` would be silently read back as 'string',
-     * which is worse than saying less.
+     * which is worse than saying less. Its `null` default is not emitted ({@see self::defaultOf()}).
      *
      * @return array{0: array<string, mixed>, 1: class-string|null}
      */
@@ -261,10 +260,7 @@ final class DeclaredOperation
             $cases = $named::cases();
             $backed = $cases !== [] && $cases[0] instanceof \BackedEnum;
             $spec['type'] = $backed && \is_int($cases[0]->value) ? 'integer' : 'string';
-            $spec['enum'] = array_map(
-                static fn (\UnitEnum $case): string|int => $case instanceof \BackedEnum ? $case->value : $case->name,
-                $cases,
-            );
+            $spec['enum'] = array_map(self::wireValue(...), $cases);
             $enum = $named;
         }
 
@@ -276,6 +272,27 @@ final class DeclaredOperation
         $spec = self::applyValidationAttributes($parameter, $class, $spec);
 
         return [$spec, $enum];
+    }
+
+    /**
+     * The `default` of an optional parameter, or nothing when it is `null`.
+     *
+     * The type emitted beside it is the non-null one, so a `null` there would be a default its own schema refuses. Being
+     * absent from `required` already says the input may be left out, and PHP applies the `null` when it is.
+     *
+     * @return array{default?: mixed}
+     */
+    private static function defaultOf(\ReflectionParameter $parameter): array
+    {
+        $default = $parameter->getDefaultValue();
+
+        return $default === null ? [] : ['default' => $default instanceof \UnitEnum ? self::wireValue($default) : $default];
+    }
+
+    /** How an enum case crosses the wire: a backed one by its value, a pure one by its name. */
+    private static function wireValue(\UnitEnum $case): string|int
+    {
+        return $case instanceof \BackedEnum ? $case->value : $case->name;
     }
 
     /**
