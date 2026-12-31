@@ -56,6 +56,8 @@ use Milpa\Command\Operation as OperationContract;
  *   - Two `#[Target]`s. Two named targets is not a stricter contract, it is an ambiguous one.
  *   - A `run()` that needs collaborators with nobody to resolve them — caught at declaration, not on
  *     the first request in production.
+ *   - Two collaborators of one type over a resolver that is only told the type. Both would be handed
+ *     the same service, and an operation over two repositories would write in the wrong one.
  */
 final class DeclaredOperation
 {
@@ -70,7 +72,9 @@ final class DeclaredOperation
      * Derives the operation a declared class describes — once, at declaration.
      *
      * @param class-string  $class   The declaring class.
-     * @param \Closure|null $resolve `fn (string $type): object` — how `run()`'s collaborators are found.
+     * @param \Closure|null $resolve `fn (string $type): object` — how `run()`'s collaborators are found. One that takes
+     *                               a second argument, `fn (string $type, string $parameter): object`, is told the name
+     *                               of the parameter too: what tells apart two collaborators of one type.
      *
      * @throws DeclarationException when the declaration cannot be derived without guessing
      */
@@ -117,6 +121,7 @@ final class DeclaredOperation
         [$schema, $parameters, $namedTarget] = self::inputContract($reflection, $class);
         $run = $reflection->getMethod('run');
         $collaborators = self::collaborators($run, $class, $resolve);
+        $names = self::names($run, $class, $collaborators, $resolve);
         $purpose = self::attribute($reflection, Because::class);
         $needs = self::attribute($reflection, Needs::class);
         $needs = $needs instanceof Needs ? $needs : new Needs();
@@ -129,7 +134,7 @@ final class DeclaredOperation
                 description: $purpose instanceof Because
                     ? $declaration->description . ' ' . $purpose->purpose
                     : $declaration->description,
-                handler: self::handler($class, $parameters, $collaborators, $resolve),
+                handler: self::handler($class, $parameters, $collaborators, $names, $resolve),
                 inputSchema: $schema,
                 mutating: $mutates instanceof Mutates,
                 requiresConfirmation: self::attribute($reflection, Confirms::class) instanceof Confirms,
@@ -356,7 +361,8 @@ final class DeclaredOperation
             // WHO IS RUNNING IT is not a collaborator and not an input: it is the context the surface attributed
             // this call to, handed over per invocation. It must admit null, because a surface that attributes
             // nothing passes nothing — and the operation, not this class, decides what that means for it.
-            if ($type instanceof \ReflectionNamedType && $type->getName() === InvocationContext::class) {
+            // It is known however its name is written: PHP tells no case in it.
+            if ($type instanceof \ReflectionNamedType && strcasecmp($type->getName(), InvocationContext::class) === 0) {
                 if (!$type->allowsNull()) {
                     throw new DeclarationException(
                         "Operation {$class}: run() takes InvocationContext \${$parameter->getName()}, which must be nullable. "
@@ -390,6 +396,73 @@ final class DeclaredOperation
         }
 
         return $types;
+    }
+
+    /**
+     * The name of each parameter of `run()`, in order, when the resolver is told it — or none, and then no two
+     * collaborators may be of one type: the resolver would be asked the same question twice.
+     *
+     * @param list<class-string> $collaborators
+     *
+     * @return list<string>
+     */
+    private static function names(\ReflectionMethod $run, string $class, array $collaborators, ?\Closure $resolve): array
+    {
+        $names = array_map(static fn (\ReflectionParameter $parameter): string => $parameter->getName(), $run->getParameters());
+
+        if ($resolve !== null && self::takesAName($resolve)) {
+            return $names;
+        }
+
+        // `Ledger` and `ledger` are one type to PHP, so they are one question to the resolver.
+        $sharing = [];
+        foreach ($collaborators as $position => $type) {
+            $sharing[strtolower($type)][$position] = '$' . $names[$position];
+        }
+        // The context is no collaborator: it is handed over, and nobody is asked for it.
+        unset($sharing[strtolower(InvocationContext::class)]);
+
+        foreach ($sharing as $parameters) {
+            if (\count($parameters) > 1) {
+                $type = $collaborators[array_key_first($parameters)];
+
+                throw new DeclarationException(
+                    "Operation {$class}: run() takes more than one {$type} (" . implode(', ', $parameters) . ') and the '
+                    . 'resolver given to DeclaredOperation::from() is only told the type, so each would be handed '
+                    . 'the same service. Pass one that is told the parameter too — '
+                    . 'fn (string $type, string $parameter): object — and choose by its name.'
+                );
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Whether a resolver takes the name of the parameter beside its type.
+     *
+     * A second parameter that cannot hold a name is an option of its own — a container's `get()` handed over as it is —
+     * and is left with its default, as it always was.
+     */
+    private static function takesAName(\Closure $resolve): bool
+    {
+        $resolver = new \ReflectionFunction($resolve);
+        $takes = $resolver->getParameters();
+        $second = $takes[1] ?? ($resolver->isVariadic() ? $takes[0] : null);
+
+        if ($second === null) {
+            return false;
+        }
+
+        $type = $second->getType();
+        foreach ($type instanceof \ReflectionUnionType ? $type->getTypes() : [$type] as $branch) {
+            // Asked of the type and not of how it reads: `string` may be a segment of a namespace.
+            if ($branch === null || ($branch instanceof \ReflectionNamedType && $branch->isBuiltin() && \in_array($branch->getName(), ['string', 'mixed'], true))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -446,10 +519,11 @@ final class DeclaredOperation
      *
      * @param list<array<string, mixed>> $parameters
      * @param list<class-string>         $collaborators
+     * @param list<string>               $names         what the resolver is told beside each type, or none
      */
-    private static function handler(string $class, array $parameters, array $collaborators, ?\Closure $resolve): \Closure
+    private static function handler(string $class, array $parameters, array $collaborators, array $names, ?\Closure $resolve): \Closure
     {
-        return static function (array $input, ?InvocationContext $context = null) use ($class, $parameters, $collaborators, $resolve): array {
+        return static function (array $input, ?InvocationContext $context = null) use ($class, $parameters, $collaborators, $names, $resolve): array {
             $arguments = [];
 
             foreach ($parameters as $parameter) {
@@ -488,14 +562,14 @@ final class DeclaredOperation
             $instance = new $class(...$arguments);
 
             $services = [];
-            foreach ($collaborators as $type) {
+            foreach ($collaborators as $position => $type) {
                 if ($type === InvocationContext::class) {
                     $services[] = $context;
 
                     continue;
                 }
                 /** @var \Closure $resolve */
-                $services[] = $resolve($type);
+                $services[] = $names === [] ? $resolve($type) : $resolve($type, $names[$position]);
             }
 
             $result = $instance->run(...$services);

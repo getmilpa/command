@@ -125,10 +125,22 @@ What comes back is the **same `Operation` value object** the hand-written form b
 projector, the consent flow and the agent's catalogue read exactly what they read before. Both styles
 live side by side; the attribute wins where it exists.
 
+A type does not always say which service: there is one repository per entity and one interface for all of
+them. A resolver that takes a second argument is told the name of the parameter too:
+
+```php
+// public function run(RepositoryInterface $accounts, RepositoryInterface $receipts): array
+$operation = DeclaredOperation::from(Settle::class, fn (string $type, string $parameter) => match ($parameter) {
+    'accounts' => $accounts,
+    'receipts' => $receipts,
+});
+```
+
 **Nothing about authority is ever inferred.** A class that declares neither `#[Mutates]` nor
 `#[Reads]` is refused by name — silence would ship as «does not mutate» and every consumer would
-believe it. So are two `#[Target]`s, an input type no schema describes, and a `run()` whose
-collaborators nobody can resolve. Each refusal happens once, at declaration, and says what to declare.
+believe it. So are two `#[Target]`s, an input type no schema describes, a `run()` whose
+collaborators nobody can resolve, and one that takes two of the same type from a resolver that is only
+told the type: both would be handed the same service. Each refusal happens once, at declaration, and says what to declare.
 
 **Who ran it is attributed, never an argument.** A `run()` that declares `?InvocationContext $context`
 receives the context the surface attributed the call to — the verified actor behind a passkey or a
