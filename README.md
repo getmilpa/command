@@ -113,6 +113,7 @@ final readonly class PublishPost
 
 The constructor IS the input contract — types become the schema, a parameter without a default is
 required, a PHP enum brings its own admissible values, `#[Because]` becomes the field's description.
+A default travels in the schema too, except `null`: the input is then optional and nothing else.
 `run()` is the handler, with its collaborators injected and its return type declaring the output.
 
 ```php

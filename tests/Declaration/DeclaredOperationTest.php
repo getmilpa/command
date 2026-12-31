@@ -39,7 +39,6 @@ use Milpa\Command\Tests\Declaration\Fixtures\Greet;
 use Milpa\Command\Tests\Declaration\Fixtures\Greetings;
 use Milpa\Command\Tests\Declaration\Fixtures\Handless;
 use Milpa\Command\Tests\Declaration\Fixtures\Measure;
-use Milpa\Command\Tests\Declaration\Fixtures\Priority;
 use Milpa\Command\Tests\Declaration\Fixtures\Publish;
 use Milpa\Command\Tests\Declaration\Fixtures\ScalarRun;
 use Milpa\Command\Tests\Declaration\Fixtures\Silent;
@@ -352,7 +351,7 @@ final class DeclaredOperationTest extends TestCase
                     'ratio' => ['type' => 'number'],
                     'dry' => ['type' => 'boolean'],
                     'tags' => ['type' => 'array'],
-                    'priority' => ['type' => 'string', 'enum' => ['Low', 'High'], 'default' => Priority::Low],
+                    'priority' => ['type' => 'string', 'enum' => ['Low', 'High'], 'default' => 'Low'],
                 ],
             ],
             $operation->inputSchema,
