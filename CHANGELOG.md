@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.4](https://github.com/getmilpa/command/compare/v0.32.3...v0.32.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **declaration:** omit null defaults from derived input schemas ([#113](https://github.com/getmilpa/command/issues/113)) ([ce5439f](https://github.com/getmilpa/command/commit/ce5439f88e7a2e3be43b44ce7c69cfebdecfbecc))
+
 ## [0.32.3](https://github.com/getmilpa/command/compare/v0.32.2...v0.32.3) (2026-12-31)
 
 
