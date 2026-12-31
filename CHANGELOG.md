@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.3](https://github.com/getmilpa/command/compare/v0.32.2...v0.32.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **declaration:** tell the resolver which parameter it fills ([#111](https://github.com/getmilpa/command/issues/111)) ([74e7dda](https://github.com/getmilpa/command/commit/74e7dda4b1b0ed652c22c1484e703261d8b6a89d))
+
 ## [0.32.2](https://github.com/getmilpa/command/compare/v0.32.1...v0.32.2) (2026-12-27)
 
 
